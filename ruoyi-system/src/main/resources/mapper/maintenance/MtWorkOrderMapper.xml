@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.MtWorkOrderMapper">
+
+    <resultMap type="MtWorkOrder" id="MtWorkOrderResult">
+        <result property="id" column="id"/>
+        <result property="workOrderId" column="work_order_id"/>
+        <result property="reportType" column="report_type"/>
+        <result property="reporterUserId" column="reporter_user_id"/>
+        <result property="reporterDeptId" column="reporter_dept_id"/>
+        <result property="reporterDeptName" column="reporter_dept_name"/>
+        <result property="reporterName" column="reporter_name"/>
+        <result property="reporterPhone" column="reporter_phone"/>
+        <result property="emergencyContact" column="emergency_contact"/>
+        <result property="faultLocation" column="fault_location"/>
+        <result property="faultDevice" column="fault_device"/>
+        <result property="faultType" column="fault_type"/>
+        <result property="faultDescription" column="fault_description"/>
+        <result property="discoveryTime" column="discovery_time"/>
+        <result property="impactScope" column="impact_scope"/>
+        <result property="rootCauseAnalysis" column="root_cause_analysis"/>
+        <result property="priorityLevel" column="priority_level"/>
+        <result property="faultImages" column="fault_images"/>
+        <result property="repairImages" column="repair_images"/>
+        <result property="urgencyLevel" column="urgency_level"/>
+        <result property="status" column="status"/>
+        <result property="maintenanceDeptId" column="maintenance_dept_id"/>
+        <result property="maintenanceUnit" column="maintenance_unit"/>
+        <result property="leaderUserId" column="leader_user_id"/>
+        <result property="leaderName" column="leader_name"/>
+        <result property="maintenanceUserId" column="maintenance_user_id"/>
+        <result property="maintenanceUserName" column="maintenance_user_name"/>
+        <result property="acceptUserId" column="accept_user_id"/>
+        <result property="acceptUserName" column="accept_user_name"/>
+        <result property="maintenanceType" column="maintenance_type"/>
+        <result property="assignTime" column="assign_time"/>
+        <result property="expectedCompletionTime" column="expected_completion_time"/>
+        <result property="finishTime" column="finish_time"/>
+        <result property="acceptTime" column="accept_time"/>
+        <result property="closeTime" column="close_time"/>
+        <result property="laborCost" column="labor_cost"/>
+        <result property="materialCost" column="material_cost"/>
+        <result property="extraCost" column="extra_cost"/>
+        <result property="totalCost" column="total_cost"/>
+        <result property="highPriority" column="high_priority"/>
+        <result property="materialsJson" column="materials_json"/>
+        <result property="progressJson" column="progress_json"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <sql id="selectWorkOrderVo">
+        select id, work_order_id, report_type, reporter_user_id, reporter_dept_id, reporter_dept_name,
+               reporter_name, reporter_phone, emergency_contact, fault_location, fault_device, fault_type,
+               fault_description, discovery_time, impact_scope, root_cause_analysis, priority_level,
+               fault_images, repair_images, urgency_level, status, maintenance_dept_id, maintenance_unit,
+               leader_user_id, leader_name, maintenance_user_id, maintenance_user_name, accept_user_id,
+               accept_user_name, maintenance_type, assign_time, expected_completion_time, finish_time,
+               accept_time, close_time, labor_cost, material_cost, extra_cost, total_cost, `high_priority`,
+               materials_json, progress_json, create_by, create_time, update_by, update_time, remark
+        from mt_work_order
+    </sql>
+
+    <select id="selectWorkOrderById" parameterType="Long" resultMap="MtWorkOrderResult">
+        <include refid="selectWorkOrderVo"/>
+        where id = #{id}
+    </select>
+
+    <select id="selectWorkOrderList" parameterType="MtWorkOrder" resultMap="MtWorkOrderResult">
+        <include refid="selectWorkOrderVo"/>
+        <where>
+            <if test="workOrderId != null and workOrderId != ''">
+                and work_order_id like concat('%', #{workOrderId}, '%')
+            </if>
+            <if test="reporterName != null and reporterName != ''">
+                and reporter_name like concat('%', #{reporterName}, '%')
+            </if>
+            <if test="faultLocation != null and faultLocation != ''">
+                and fault_location like concat('%', #{faultLocation}, '%')
+            </if>
+            <if test="faultType != null and faultType != ''">
+                and fault_type = #{faultType}
+            </if>
+            <if test="status != null and status != ''">
+                and status = #{status}
+            </if>
+            <if test="urgencyLevel != null and urgencyLevel != ''">
+                and urgency_level = #{urgencyLevel}
+            </if>
+            <if test="selectedIds != null and selectedIds != ''">
+                and find_in_set(cast(id as char), #{selectedIds})
+            </if>
+            <if test="beginDate != null and beginDate != ''">
+                and date(ifnull(expected_completion_time, create_time)) <![CDATA[>=]]> #{beginDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                and date(ifnull(expected_completion_time, create_time)) <![CDATA[<=]]> #{endDate}
+            </if>
+            <if test="reportType != null and reportType != ''">
+                and report_type = #{reportType}
+            </if>
+            <if test="priorityLevel != null and priorityLevel != ''">
+                and priority_level = #{priorityLevel}
+            </if>
+        </where>
+        order by id desc
+    </select>
+
+    <select id="selectWorkOrderStats" resultType="java.util.HashMap">
+        select
+            sum(case when status = 'pending' then 1 else 0 end) as pendingCount,
+            sum(case when status = 'processing' then 1 else 0 end) as processingCount,
+            sum(case when status = 'finished' then 1 else 0 end) as finishedCount,
+            sum(case when status = 'acceptance' then 1 else 0 end) as acceptanceCount,
+            sum(case when urgency_level in ('urgent', 'critical') then 1 else 0 end) as urgentCount,
+            sum(case when `high_priority` = 1 then 1 else 0 end) as highPriorityCount
+        from mt_work_order
+        where status &lt;&gt; 'draft'
+    </select>
+
+    <insert id="insertWorkOrder" parameterType="MtWorkOrder" useGeneratedKeys="true" keyProperty="id">
+        insert into mt_work_order(
+            work_order_id, report_type, reporter_user_id, reporter_dept_id, reporter_dept_name,
+            reporter_name, reporter_phone, emergency_contact, fault_location, fault_device, fault_type,
+            fault_description, discovery_time, impact_scope, root_cause_analysis, priority_level,
+            fault_images, repair_images, urgency_level, status, maintenance_dept_id, maintenance_unit,
+            leader_user_id, leader_name, maintenance_user_id, maintenance_user_name, accept_user_id,
+            accept_user_name, maintenance_type, assign_time, expected_completion_time, finish_time,
+            accept_time, close_time, labor_cost, material_cost, extra_cost, total_cost, `high_priority`,
+            materials_json, progress_json, create_by, create_time, update_by, update_time, remark
+        ) values (
+            #{workOrderId}, #{reportType}, #{reporterUserId}, #{reporterDeptId}, #{reporterDeptName},
+            #{reporterName}, #{reporterPhone}, #{emergencyContact}, #{faultLocation}, #{faultDevice}, #{faultType},
+            #{faultDescription}, #{discoveryTime}, #{impactScope}, #{rootCauseAnalysis}, #{priorityLevel},
+            #{faultImages}, #{repairImages}, #{urgencyLevel}, #{status}, #{maintenanceDeptId}, #{maintenanceUnit},
+            #{leaderUserId}, #{leaderName}, #{maintenanceUserId}, #{maintenanceUserName}, #{acceptUserId},
+            #{acceptUserName}, #{maintenanceType}, #{assignTime}, #{expectedCompletionTime}, #{finishTime},
+            #{acceptTime}, #{closeTime}, #{laborCost}, #{materialCost}, #{extraCost}, #{totalCost}, #{highPriority},
+            #{materialsJson}, #{progressJson}, #{createBy}, sysdate(), #{updateBy}, sysdate(), #{remark}
+        )
+    </insert>
+
+    <update id="updateWorkOrder" parameterType="MtWorkOrder">
+        update mt_work_order
+        <set>
+            <if test="reportType != null">report_type = #{reportType},</if>
+            <if test="reporterUserId != null">reporter_user_id = #{reporterUserId},</if>
+            <if test="reporterDeptId != null">reporter_dept_id = #{reporterDeptId},</if>
+            <if test="reporterDeptName != null">reporter_dept_name = #{reporterDeptName},</if>
+            <if test="reporterName != null">reporter_name = #{reporterName},</if>
+            <if test="reporterPhone != null">reporter_phone = #{reporterPhone},</if>
+            <if test="emergencyContact != null">emergency_contact = #{emergencyContact},</if>
+            <if test="faultLocation != null">fault_location = #{faultLocation},</if>
+            <if test="faultDevice != null">fault_device = #{faultDevice},</if>
+            <if test="faultType != null">fault_type = #{faultType},</if>
+            <if test="faultDescription != null">fault_description = #{faultDescription},</if>
+            <if test="discoveryTime != null">discovery_time = #{discoveryTime},</if>
+            <if test="impactScope != null">impact_scope = #{impactScope},</if>
+            <if test="rootCauseAnalysis != null">root_cause_analysis = #{rootCauseAnalysis},</if>
+            <if test="priorityLevel != null">priority_level = #{priorityLevel},</if>
+            <if test="faultImages != null">fault_images = #{faultImages},</if>
+            <if test="repairImages != null">repair_images = #{repairImages},</if>
+            <if test="urgencyLevel != null">urgency_level = #{urgencyLevel},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="maintenanceDeptId != null">maintenance_dept_id = #{maintenanceDeptId},</if>
+            <if test="maintenanceUnit != null">maintenance_unit = #{maintenanceUnit},</if>
+            <if test="leaderUserId != null">leader_user_id = #{leaderUserId},</if>
+            <if test="leaderName != null">leader_name = #{leaderName},</if>
+            <if test="maintenanceUserId != null">maintenance_user_id = #{maintenanceUserId},</if>
+            <if test="maintenanceUserName != null">maintenance_user_name = #{maintenanceUserName},</if>
+            <if test="acceptUserId != null">accept_user_id = #{acceptUserId},</if>
+            <if test="acceptUserName != null">accept_user_name = #{acceptUserName},</if>
+            <if test="maintenanceType != null">maintenance_type = #{maintenanceType},</if>
+            <if test="assignTime != null">assign_time = #{assignTime},</if>
+            <if test="expectedCompletionTime != null">expected_completion_time = #{expectedCompletionTime},</if>
+            <if test="finishTime != null">finish_time = #{finishTime},</if>
+            <if test="acceptTime != null">accept_time = #{acceptTime},</if>
+            <if test="closeTime != null">close_time = #{closeTime},</if>
+            <if test="laborCost != null">labor_cost = #{laborCost},</if>
+            <if test="materialCost != null">material_cost = #{materialCost},</if>
+            <if test="extraCost != null">extra_cost = #{extraCost},</if>
+            <if test="totalCost != null">total_cost = #{totalCost},</if>
+            <if test="highPriority != null">`high_priority` = #{highPriority},</if>
+            <if test="materialsJson != null">materials_json = #{materialsJson},</if>
+            <if test="progressJson != null">progress_json = #{progressJson},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_by = #{updateBy},
+            update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+
+    <update id="assignWorkOrder" parameterType="MtWorkOrder">
+        update mt_work_order
+        <set>
+            status = #{status},
+            maintenance_dept_id = #{maintenanceDeptId},
+            maintenance_unit = #{maintenanceUnit},
+            leader_user_id = #{leaderUserId},
+            leader_name = #{leaderName},
+            maintenance_user_id = #{maintenanceUserId},
+            maintenance_user_name = #{maintenanceUserName},
+            assign_time = #{assignTime},
+            <if test="expectedCompletionTime != null">expected_completion_time = #{expectedCompletionTime},</if>
+            <if test="materialsJson != null">materials_json = #{materialsJson},</if>
+            <if test="progressJson != null">progress_json = #{progressJson},</if>
+            update_by = #{updateBy},
+            update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+
+    <update id="acceptWorkOrder" parameterType="MtWorkOrder">
+        update mt_work_order
+        <set>
+            status = #{status},
+            accept_user_id = #{acceptUserId},
+            accept_user_name = #{acceptUserName},
+            accept_time = #{acceptTime},
+            finish_time = #{finishTime},
+            <if test="repairImages != null">repair_images = #{repairImages},</if>
+            <if test="laborCost != null">labor_cost = #{laborCost},</if>
+            <if test="materialCost != null">material_cost = #{materialCost},</if>
+            <if test="extraCost != null">extra_cost = #{extraCost},</if>
+            <if test="totalCost != null">total_cost = #{totalCost},</if>
+            <if test="materialsJson != null">materials_json = #{materialsJson},</if>
+            <if test="progressJson != null">progress_json = #{progressJson},</if>
+            update_by = #{updateBy},
+            update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+
+    <update id="closeWorkOrder" parameterType="MtWorkOrder">
+        update mt_work_order
+        <set>
+            status = #{status},
+            close_time = #{closeTime},
+            <if test="progressJson != null">progress_json = #{progressJson},</if>
+            update_by = #{updateBy},
+            update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+
+</mapper>
