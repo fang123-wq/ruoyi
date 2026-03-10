@@ -3,13 +3,40 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logDir = Join-Path $projectRoot 'logs'
 $bootstrapLog = Join-Path $logDir 'backend-bootstrap.log'
-$jdkHome = 'D:\project\2.国际物流\.tools\jdk\jdk-17.0.18+8'
-$javaw = Join-Path $jdkHome 'bin\javaw.exe'
 $jarPath = Join-Path $projectRoot 'ruoyi-admin\target\ruoyi-admin.jar'
-$redisExe = 'D:\project\2.国际物流\tools\redis\redis-win\redis-server.exe'
-$redisConfig = 'D:\project\2.国际物流\tools\redis\redis-win\redis.windows.conf'
 $mysqlExe = 'D:\mysql-8.0.36-winx64\bin\mysqld.exe'
 $mysqlIni = 'D:\mysql-8.0.36-winx64\my.ini'
+
+function Resolve-Javaw {
+    $candidates = Get-ChildItem 'D:\project' -Directory | ForEach-Object {
+        $javawPath = Join-Path $_.FullName '.tools\jdk\jdk-17.0.18+8\bin\javaw.exe'
+        if (Test-Path $javawPath) {
+            $javawPath
+        }
+    }
+
+    return $candidates | Select-Object -First 1
+}
+
+function Resolve-RedisFiles {
+    $candidates = Get-ChildItem 'D:\project' -Directory | ForEach-Object {
+        $exe = Join-Path $_.FullName 'tools\redis\redis-win\redis-server.exe'
+        $config = Join-Path $_.FullName 'tools\redis\redis-win\redis.windows.conf'
+        if ((Test-Path $exe) -and (Test-Path $config)) {
+            [PSCustomObject]@{
+                Exe = $exe
+                Config = $config
+            }
+        }
+    }
+
+    return $candidates | Select-Object -First 1
+}
+
+$javaw = Resolve-Javaw
+$redisFiles = Resolve-RedisFiles
+$redisExe = $redisFiles.Exe
+$redisConfig = $redisFiles.Config
 
 New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 
@@ -36,25 +63,19 @@ function Test-Port {
     }
 }
 
-function Get-BackendProcess {
-    Get-CimInstance Win32_Process -Filter "Name = 'java.exe' OR Name = 'javaw.exe'" |
-        Where-Object { $_.CommandLine -like '*ruoyi-admin.jar*' }
-}
-
-Write-Log 'Start request received.'
+Write-Log 'Backend start request received.'
 
 if (-not (Test-Path $javaw)) {
-    throw "未找到 JDK：$javaw"
+    throw "JDK executable not found: $javaw"
 }
 
 if (-not (Test-Path $jarPath)) {
-    throw "未找到后端 jar：$jarPath"
+    throw "Backend jar not found: $jarPath"
 }
 
-$runningProcess = Get-BackendProcess | Select-Object -First 1
-if ($runningProcess -or (Test-Port 8080)) {
+if (Test-Port 8080) {
     Write-Log 'Backend is already running.'
-    exit 0
+    return
 }
 
 if (-not (Test-Port 6379)) {
@@ -63,7 +84,7 @@ if (-not (Test-Port 6379)) {
         Start-Sleep -Seconds 2
         Write-Log 'Redis was not running and has been started.'
     } else {
-        Write-Log 'Redis is not running and the Redis executable or config file was not found.'
+        Write-Log 'Redis is not running and the executable or config file was not found.'
     }
 }
 
@@ -84,7 +105,7 @@ if (-not (Test-Port 3306)) {
 }
 
 if (-not (Test-Port 3306)) {
-    throw 'MySQL 3306 未启动，后端无法启动。'
+    throw 'MySQL port 3306 is not available, backend cannot start.'
 }
 
 Start-Process -FilePath $javaw `
@@ -96,8 +117,8 @@ for ($i = 0; $i -lt 20; $i++) {
     Start-Sleep -Seconds 1
     if (Test-Port 8080) {
         Write-Log 'Backend started successfully on http://localhost:8080.'
-        exit 0
+        return
     }
 }
 
-throw '后端进程已启动，但 20 秒内 8080 没有响应，请检查 logs。'
+throw 'Backend process started, but port 8080 did not respond within 20 seconds.'

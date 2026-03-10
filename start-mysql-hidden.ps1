@@ -35,15 +35,15 @@ Write-Log 'MySQL start request received.'
 
 if (Test-Port 3306) {
     Write-Log 'MySQL is already running.'
-    exit 0
+    return
 }
 
 if (-not (Test-Path $mysqlExe)) {
-    throw "未找到 MySQL：$mysqlExe"
+    throw "MySQL executable not found: $mysqlExe"
 }
 
 if (-not (Test-Path $mysqlIni)) {
-    throw "未找到 MySQL 配置：$mysqlIni"
+    throw "MySQL config not found: $mysqlIni"
 }
 
 Start-Process -FilePath $mysqlExe -ArgumentList "--defaults-file=$mysqlIni" -WorkingDirectory (Split-Path $mysqlExe) -WindowStyle Hidden | Out-Null
@@ -52,8 +52,8 @@ for ($i = 0; $i -lt 15; $i++) {
     Start-Sleep -Seconds 1
     if (Test-Port 3306) {
         Write-Log 'MySQL started successfully on 127.0.0.1:3306.'
-        exit 0
+        return
     }
 }
 
-throw 'MySQL 已启动，但 15 秒内 3306 没有响应。'
+throw 'MySQL process started, but port 3306 did not respond within 15 seconds.'

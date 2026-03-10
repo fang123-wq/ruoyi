@@ -34,16 +34,16 @@ function Test-Port {
 Write-Log 'Frontend start request received.'
 
 if (-not (Test-Path $npmCmd)) {
-    throw "未找到 npm：$npmCmd"
+    throw "npm executable not found: $npmCmd"
 }
 
 if (-not (Test-Path $frontendRoot)) {
-    throw "未找到前端目录：$frontendRoot"
+    throw "Frontend directory not found: $frontendRoot"
 }
 
 if (Test-Port 8081) {
     Write-Log 'Frontend is already running.'
-    exit 0
+    return
 }
 
 $outLog = Join-Path $frontendRoot 'frontend-live.out.log'
@@ -60,8 +60,8 @@ for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Seconds 1
     if (Test-Port 8081) {
         Write-Log 'Frontend started successfully on http://localhost:8081.'
-        exit 0
+        return
     }
 }
 
-throw '前端进程已启动，但 30 秒内 8081 没有响应，请检查 ruoyi-ui 日志。'
+throw 'Frontend process started, but port 8081 did not respond within 30 seconds.'

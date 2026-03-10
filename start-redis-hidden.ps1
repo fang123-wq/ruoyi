@@ -3,8 +3,25 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logDir = Join-Path $projectRoot 'logs'
 $bootstrapLog = Join-Path $logDir 'redis-bootstrap.log'
-$redisExe = 'D:\project\2.国际物流\tools\redis\redis-win\redis-server.exe'
-$redisConfig = 'D:\project\2.国际物流\tools\redis\redis-win\redis.windows.conf'
+
+function Resolve-RedisFiles {
+    $candidates = Get-ChildItem 'D:\project' -Directory | ForEach-Object {
+        $exe = Join-Path $_.FullName 'tools\redis\redis-win\redis-server.exe'
+        $config = Join-Path $_.FullName 'tools\redis\redis-win\redis.windows.conf'
+        if ((Test-Path $exe) -and (Test-Path $config)) {
+            [PSCustomObject]@{
+                Exe = $exe
+                Config = $config
+            }
+        }
+    }
+
+    return $candidates | Select-Object -First 1
+}
+
+$redisFiles = Resolve-RedisFiles
+$redisExe = $redisFiles.Exe
+$redisConfig = $redisFiles.Config
 
 New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 
@@ -35,15 +52,15 @@ Write-Log 'Redis start request received.'
 
 if (Test-Port 6379) {
     Write-Log 'Redis is already running.'
-    exit 0
+    return
 }
 
 if (-not (Test-Path $redisExe)) {
-    throw "未找到 Redis：$redisExe"
+    throw "Redis executable not found: $redisExe"
 }
 
 if (-not (Test-Path $redisConfig)) {
-    throw "未找到 Redis 配置：$redisConfig"
+    throw "Redis config not found: $redisConfig"
 }
 
 Start-Process -FilePath $redisExe -ArgumentList $redisConfig -WorkingDirectory (Split-Path $redisExe) -WindowStyle Hidden | Out-Null
@@ -52,8 +69,8 @@ for ($i = 0; $i -lt 15; $i++) {
     Start-Sleep -Seconds 1
     if (Test-Port 6379) {
         Write-Log 'Redis started successfully on 127.0.0.1:6379.'
-        exit 0
+        return
     }
 }
 
-throw 'Redis 已启动，但 15 秒内 6379 没有响应。'
+throw 'Redis process started, but port 6379 did not respond within 15 seconds.'
